@@ -83,6 +83,9 @@ DVFP_EXPORT const char* dvfp_version(void);
 DVFP_EXPORT int dvfp_available(void);
 /* Nice value for the EL and GPU threads of sessions opened afterwards; INT_MIN keeps the system default. */
 DVFP_EXPORT void dvfp_set_thread_nice(int nice);
+/* Leaves end-of-sequence / end-of-bitstream NAL units out of the base layer (seamless-branching joins); on by default. */
+DVFP_EXPORT void dvfp_set_drop_eos(int enabled);
+DVFP_EXPORT int dvfp_drop_eos(void);
 /* the loaded kernel module version (empty string if none); returns buf */
 DVFP_EXPORT const char* dvfp_module_version(char* buf, size_t size);
 

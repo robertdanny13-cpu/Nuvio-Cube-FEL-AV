@@ -348,6 +348,9 @@ bool DumpFd(const std::string& path, int fd, size_t len, size_t size)
 // app-chosen nice value (dvfp_set_thread_nice); INT_MIN: fall back to PROP_NICE
 std::atomic<int> g_niceOverride{INT_MIN};
 
+// leave end-of-sequence / end-of-bitstream NAL units out of the base layer (dvfp_set_drop_eos); on unless the app turns it off
+std::atomic<bool> g_dropEos{true};
+
 // the calling thread's nice value from the app's choice or PROP_NICE (unset: unchanged)
 void SetThreadNice(const char* what)
 {
@@ -994,10 +997,9 @@ int dvfp::Filter(const uint8_t* in, size_t size, const uint8_t** out, size_t* ou
     {
       // End of sequence / end of bitstream: a seamless-branching join carries one, the base layer decoder flushes on it and
       // the Dolby Vision core then loses its pairing for a frame, switches to HDR and back (a few seconds of black on the
-      // display). The next picture opens a new sequence on its own, so the NAL unit is left out unless asked for
-      // (debug.dvfp.keep_eos 1).
-      static const bool keepEos = PropInt("debug.dvfp.keep_eos", 0) != 0;
-      if (!keepEos)
+      // display). The next picture opens a new sequence on its own, so the NAL unit is left out unless the app has
+      // turned that off (dvfp_set_drop_eos).
+      if (g_dropEos.load())
       {
         if (m_eosDropped++ < 5)
           LOGI("end of sequence NAL unit (type %d) left out of the base layer", type);
@@ -2655,6 +2657,16 @@ static bool ModuleVersionAtLeast(const std::string& value, const std::string& mi
 void dvfp_set_thread_nice(int nice)
 {
   g_niceOverride.store(nice);
+}
+
+void dvfp_set_drop_eos(int enabled)
+{
+  g_dropEos.store(enabled != 0);
+}
+
+int dvfp_drop_eos(void)
+{
+  return g_dropEos.load() ? 1 : 0;
 }
 
 int dvfp_available(void)

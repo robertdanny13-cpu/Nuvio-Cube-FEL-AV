@@ -402,7 +402,8 @@ data class PlayerSettings(
     // Only honored when dv7HandlingMode is OFF or DV81_LIBDOVI.
     val dv7LibdoviModeOverride: Int = -1,
     val stripHdr10PlusSei: Boolean = false,
-    /** Fire TV Cube 3 native FEL: run the enhancement-layer and composition threads at a lower priority (audio first). */
+    /** Fire TV Cube 3 native FEL: leave end-of-sequence NAL units out of the base layer (seamless-branching joins). */
+    val fireTvFelSeamlessFix: Boolean = true,
     // On the DV strip path, inject HDR10 static-metadata SEI (MDCV/CLLI)
     // derived from the source RPU so non-DV HDR10 sinks tone-map correctly.
     // Default off; only affects P7/P8.1 strip output.
@@ -983,6 +984,7 @@ class PlayerSettingsDataStore @Inject constructor(
     private val legacyMapDv7ToHevcKey = booleanPreferencesKey("map_dv7_to_hevc")
     private val dv7LibdoviModeOverrideKey = intPreferencesKey("dv7_libdovi_mode_override")
     private val stripHdr10PlusSeiKey = booleanPreferencesKey("strip_hdr10plus_sei")
+    private val fireTvFelSeamlessFixKey = booleanPreferencesKey("firetv_fel_seamless_fix")
     private val injectHdr10MetadataOnStripKey = booleanPreferencesKey("inject_hdr10_metadata_on_strip")
     private val mpvHi10pGnextSoftwareFallbackEnabledKey =
         booleanPreferencesKey("mpv_hi10p_gnext_software_fallback_enabled")
@@ -1520,6 +1522,7 @@ class PlayerSettingsDataStore @Inject constructor(
                 },
                 dv7LibdoviModeOverride = (prefs.typed(dv7LibdoviModeOverrideKey) ?: -1).coerceIn(-1, 4),
                 stripHdr10PlusSei = prefs.typed(stripHdr10PlusSeiKey) ?: false,
+                fireTvFelSeamlessFix = prefs.typed(fireTvFelSeamlessFixKey) ?: true,
                 injectHdr10MetadataOnStrip = prefs.typed(injectHdr10MetadataOnStripKey) ?: false,
                 mpvHi10pGnextSoftwareFallbackEnabled =
                     prefs.typed(mpvHi10pGnextSoftwareFallbackEnabledKey) ?: false,
@@ -2696,6 +2699,7 @@ class PlayerSettingsDataStore @Inject constructor(
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     internal suspend fun setStripHdr10PlusSei(enabled: Boolean, profileId: Int) { store(profileId).edit { it[stripHdr10PlusSeiKey] = enabled } }
+    suspend fun setFireTvFelSeamlessFix(enabled: Boolean) { store().edit { it[fireTvFelSeamlessFixKey] = enabled } }
     suspend fun setInjectHdr10MetadataOnStrip(enabled: Boolean) { store().edit { it[injectHdr10MetadataOnStripKey] = enabled } }
 
     /** The selectable subtitle language for a track or addon language code, or null when it is not one. */

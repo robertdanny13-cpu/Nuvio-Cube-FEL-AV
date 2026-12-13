@@ -408,6 +408,10 @@ class PlaybackSettingsViewModel @Inject constructor(
         playerSettingsDataStore.setDv7LibdoviModeOverride(mode)
     }
 
+    suspend fun setFireTvFelSeamlessFix(enabled: Boolean) {
+        playerSettingsDataStore.setFireTvFelSeamlessFix(enabled)
+    }
+
     suspend fun setStripHdr10PlusSei(enabled: Boolean) {
         playerSettingsDataStore.setStripHdr10PlusSei(enabled)
     }

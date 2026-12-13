@@ -769,6 +769,10 @@ internal fun PlayerRuntimeController.initializePlayer(
             val nativeFelOnFireTv = nativeFelActive &&
                 com.nuvio.tv.core.player.firetvfel.NativeFelRoute.usesFireTvRoute(nativeFelDeviceBits)
             isNativeFelActiveForCurrentPlayback = nativeFelActive
+            if (nativeFelOnFireTv) {
+                // Read when the FEL session opens, i.e. after this point.
+                com.nuvio.tv.core.player.firetvfel.FireTvFel.setSeamlessBranchingFix(playerSettings.fireTvFelSeamlessFix)
+            }
             if (playerSettings.dv7HandlingMode == Dv7HandlingMode.NATIVE_FEL) {
                 Log.i(
                     PlayerRuntimeController.TAG,

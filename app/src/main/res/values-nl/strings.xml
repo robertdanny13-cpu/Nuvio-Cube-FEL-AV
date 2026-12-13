@@ -4706,4 +4706,6 @@
     <string name="subtitle_style_ass_size">Grootte opgemaakte ondertitels</string>
     <string name="subtitle_style_ass_size_sub">ASS/SSA-ondertitels, die hun eigen lettertype en kleuren bepalen</string>
     <string name="subtitle_ass_style_note">Dit spoor bepaalt zijn eigen lettertype en kleuren. Alleen de grootte kan worden gewijzigd.</string>
+    <string name="firetv_fel_seamless_fix_title">Native FEL: seamless-branching-fix (Fire TV Cube 3)</string>
+    <string name="firetv_fel_seamless_fix_sub">Laat de einde-van-sequence-markeringen van seamless-branching-overgangen uit de video weg, wat het Dolby Vision-zwart van enkele seconden bij die overgangen voorkomt (sommige Blu-ray-remuxen). Zet dit uit als je beeldstoringen ziet bij zo’n overgang. Werkt bij de volgende start van het afspelen.</string>
 </resources>
