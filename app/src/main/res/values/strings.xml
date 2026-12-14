@@ -4802,4 +4802,6 @@
     <string name="plugin_breakdown_title">Plugin search</string>
     <string name="firetv_fel_seamless_fix_title">Native FEL: seamless branching fix (Fire TV Cube 3)</string>
     <string name="firetv_fel_seamless_fix_sub">Leaves the end-of-sequence markers of seamless-branching joins out of the video, which stops the Dolby Vision black screen of a few seconds at those joins (some Blu-ray remuxes). Turn it off if you see picture glitches at such a join. Applies to the next playback start.</string>
+    <string name="firetv_truehd_iec_offset_title">TrueHD lip sync (own IEC packer, Fire TV Cube 3)</string>
+    <string name="firetv_truehd_iec_offset_sub">Moves the audio clock of TrueHD that this app packs itself. Positive: the picture comes earlier (use it when the sound is early). 130 ms matches the correction the Fire TV AV module applies to its own TrueHD output. Applies to the next playback start.</string>
 </resources>

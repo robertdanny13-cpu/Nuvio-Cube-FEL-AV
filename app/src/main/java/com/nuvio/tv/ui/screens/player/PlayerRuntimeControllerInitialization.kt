@@ -233,6 +233,7 @@ internal data class ExoConstructionFingerprint(
     val useSystemPassthrough: Boolean,
     val dtsHdTvPassthrough: Boolean = false,
     val iecOff: Boolean = false,
+    val trueHdIecOffsetMs: Int = 0,
     val initialForcePcm: Boolean,
     val audioPassthroughPolicy: com.nuvio.tv.core.player.AudioPassthroughPolicy,
     val deniedTranscodeMimes: Set<String>,
@@ -1621,6 +1622,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                 useSystemPassthrough = playerSettings.useSystemPassthrough,
                 dtsHdTvPassthrough = dtsHdTvPassthroughActive,
                 iecOff = iecOffStreamUrls.contains(url),
+                trueHdIecOffsetMs = trueHdIecOffsetMsFor(playerSettings),
                 onIecFailed = {
                     Handler(Looper.getMainLooper()).post { onOwnIecOutputFailed() }
                 },
@@ -1788,6 +1790,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                 useSystemPassthrough = playerSettings.useSystemPassthrough,
                 dtsHdTvPassthrough = dtsHdTvPassthroughActive,
                 iecOff = iecOffStreamUrls.contains(url),
+                trueHdIecOffsetMs = trueHdIecOffsetMsFor(playerSettings),
                 initialForcePcm = hasTriedAudioPcmFallback,
                 audioPassthroughPolicy = surroundResolution.policy,
                 deniedTranscodeMimes = deniedTranscodeMimes,
@@ -3864,6 +3867,13 @@ internal fun surroundTargetToOutputChannels(
 }
 
 // Media3 can open E-AC-3 JOC with the route's widest channel mask, so the bed count comes from the source.
+/**
+ * Fire TV Cube 3: the module corrects the lip sync of its own TrueHD packing by 130 ms; our IEC packing does not get that, so
+ * its position is moved by this much (the setting's slider). Zero off the Cube.
+ */
+internal fun trueHdIecOffsetMsFor(settings: PlayerSettings): Int =
+    if (com.nuvio.tv.core.player.firetvfel.FireTvFel.available()) settings.fireTvFelTrueHdIecOffsetMs else 0
+
 internal fun audioPathChannelCount(encoding: Int, channelConfig: Int, source: Format?): Int =
     if (encoding == C.ENCODING_E_AC3_JOC) {
         source?.takeIf {
@@ -3904,6 +3914,7 @@ private class SubtitleOffsetRenderersFactory(
     private val useSystemPassthrough: Boolean,
     private val dtsHdTvPassthrough: Boolean = false,
     private val iecOff: Boolean = false,
+    private val trueHdIecOffsetMs: Int = 0,
     private val onIecFailed: (() -> Unit)? = null,
     private val onIecFallbackStuck: ((com.nuvio.tv.ui.screens.player.iec.IecFallbackStartWatch.Step) -> Unit)? = null,
     private val deniedTranscodeMimes: Set<String>,
@@ -4125,7 +4136,8 @@ private class SubtitleOffsetRenderersFactory(
             stallMemory = com.nuvio.tv.ui.screens.player.iec.IecOutputStallWatch.SharedMemory,
             trackRelease = com.nuvio.tv.ui.screens.player.iec.IecTrackRelease.shared,
             onFallbackStuck = onIecFallbackStuck,
-            trueHdResumeBlankEnabled = true
+            trueHdResumeBlankEnabled = true,
+            trueHdPositionOffsetUs = trueHdIecOffsetMs * 1_000L
         )
         val playbackSpeedAwareAudioSink = PlaybackSpeedAwareAudioSink(
             sink = iecAudioSink,

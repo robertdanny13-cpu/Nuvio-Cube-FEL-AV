@@ -4708,4 +4708,6 @@
     <string name="subtitle_ass_style_note">Dit spoor bepaalt zijn eigen lettertype en kleuren. Alleen de grootte kan worden gewijzigd.</string>
     <string name="firetv_fel_seamless_fix_title">Native FEL: seamless-branching-fix (Fire TV Cube 3)</string>
     <string name="firetv_fel_seamless_fix_sub">Laat de einde-van-sequence-markeringen van seamless-branching-overgangen uit de video weg, wat het Dolby Vision-zwart van enkele seconden bij die overgangen voorkomt (sommige Blu-ray-remuxen). Zet dit uit als je beeldstoringen ziet bij zo’n overgang. Werkt bij de volgende start van het afspelen.</string>
+    <string name="firetv_truehd_iec_offset_title">TrueHD-lipsync (eigen IEC-packer, Fire TV Cube 3)</string>
+    <string name="firetv_truehd_iec_offset_sub">Verschuift de audioklok van TrueHD dat deze app zelf verpakt. Positief: het beeld komt eerder (gebruik dit als het geluid te vroeg is). 130 ms komt overeen met de correctie die de Fire TV AV-module op zijn eigen TrueHD-uitvoer toepast. Werkt bij de volgende start van het afspelen.</string>
 </resources>

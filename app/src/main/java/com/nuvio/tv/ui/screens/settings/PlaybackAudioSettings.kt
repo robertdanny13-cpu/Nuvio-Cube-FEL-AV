@@ -169,6 +169,20 @@ private fun SurroundSettingsRows(
 ) {
     val context = LocalContext.current
 
+    if (com.nuvio.tv.core.player.firetvfel.FireTvFel.available()) {
+        SliderSettingsItem(
+            title = stringResource(R.string.firetv_truehd_iec_offset_title),
+            subtitle = stringResource(R.string.firetv_truehd_iec_offset_sub),
+            value = settings.fireTvFelTrueHdIecOffsetMs,
+            valueText = "${settings.fireTvFelTrueHdIecOffsetMs} ms",
+            minValue = -300,
+            maxValue = 300,
+            step = 5,
+            enabled = enabled,
+            onValueChange = { ms -> onUpdate { setFireTvFelTrueHdIecOffsetMs(ms) } }
+        )
+    }
+
     SettingsSectionLabel(text = stringResource(R.string.audio_surround_header))
     SettingsActionRow(
         title = stringResource(R.string.audio_surround_format_mode),

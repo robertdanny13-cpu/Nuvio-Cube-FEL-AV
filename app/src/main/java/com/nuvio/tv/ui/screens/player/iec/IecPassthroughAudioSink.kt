@@ -33,7 +33,9 @@ internal class IecPassthroughAudioSink(
     stallMemory: IecOutputStallWatch.Memory = IecOutputStallWatch.LocalMemory(),
     private val trackRelease: IecTrackRelease = IecTrackRelease(),
     private val onFallbackStuck: ((IecFallbackStartWatch.Step) -> Unit)? = null,
-    private val trueHdResumeBlankEnabled: Boolean = false
+    private val trueHdResumeBlankEnabled: Boolean = false,
+    /** Added to the reported position while a TrueHD stream is packed here (positive: the picture comes earlier). */
+    private val trueHdPositionOffsetUs: Long = 0L
 ) : ForwardingAudioSink(sink) {
 
     private val matPacker = TrueHdMatPacker()
@@ -401,7 +403,7 @@ internal class IecPassthroughAudioSink(
             clockHeadMs = ((startPtsUs + headUs) / 1_000L).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
             clockLatencyMs = (latencyUs / 1_000L).coerceIn(0L, 60_000L).toInt()
         }
-        return timestampClock.positionUs(
+        val positionUs = timestampClock.positionUs(
             sampleRate = track.sampleRate,
             headFrames = head.coerceAtLeast(0L),
             writtenFrames = written,
@@ -413,6 +415,11 @@ internal class IecPassthroughAudioSink(
             guardJumps = steadyGuard,
             steadyFromStart = steadyFromStart
         )
+        return if (mode == Mode.TRUEHD && trueHdPositionOffsetUs != 0L && positionUs != AudioSink.CURRENT_POSITION_NOT_SET) {
+            positionUs + trueHdPositionOffsetUs
+        } else {
+            positionUs
+        }
     }
 
     override fun play() {
