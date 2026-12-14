@@ -323,6 +323,17 @@ private fun Flow<ContinueWatchingSettingsSnapshot>.holdWhilePlayerOpen(): Flow<C
 
 internal data class ContinueWatchingHomeOwner(val active: Boolean = true, val revision: Long = 0)
 
+private data class ContinueWatchingCycleInputs(
+    val snapshot: ContinueWatchingSettingsSnapshot,
+    val profileId: Int,
+    val refreshTrigger: Int,
+    val cacheCleared: Any?
+)
+
+/** Coming back to Home with the same progress, settings and profile as the last finished build: nothing to rebuild. */
+internal fun continueWatchingBuildUnchanged(inputs: Any, lastCompleted: Any?, rowShown: Boolean): Boolean =
+    rowShown && lastCompleted != null && inputs == lastCompleted
+
 @OptIn(kotlinx.coroutines.FlowPreview::class)
 internal fun HomeViewModel.loadContinueWatchingPipeline() {
     cwPipelineJob?.cancel()
@@ -380,6 +391,13 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                             rewatchRuns = rewatchRuns
                         )
                     }.debounce(CW_PROGRESS_DEBOUNCE_MS).holdWhilePlayerOpen().collectLatest { snapshot ->
+                        val cycleInputs = ContinueWatchingCycleInputs(
+                            snapshot, pipelineProfileId, cwPipelineRefreshTrigger.value, cwEnrichmentCache.cacheCleared.value
+                        )
+                        if (continueWatchingBuildUnchanged(cycleInputs, cwLastCompletedInputs, _uiState.value.continueWatchingItems.isNotEmpty())) {
+                            Log.d(HomeViewModel.TAG, "Continue watching unchanged since the last build, kept as it is")
+                            return@collectLatest
+                        }
                         cwLastCycleStartedAtMs = System.currentTimeMillis()
                         coroutineScope {
                             val debug = CwDebugSession()
@@ -1389,6 +1407,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                                 )
                                 debug.markPhase("completed")
                                 debug.logSummary()
+                                cwLastCompletedInputs = cycleInputs
                             } catch (cancelled: CancellationException) {
                                 debug.logSummary(cancelled = true)
                                 throw cancelled

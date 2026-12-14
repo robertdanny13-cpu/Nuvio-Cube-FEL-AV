@@ -35,7 +35,7 @@ jobs:
       VARIANT: ${{ inputs.variant }}
       # Release of the upstream Nuvio Arc this build is based on (shown in the app as <this>-fel.<run>). Bump it
       # whenever the fork is synced with a new upstream release.
-      UPSTREAM_VERSION: 1.2.0-arc.6
+      UPSTREAM_VERSION: 1.2.0-arc.6.1
 
     steps:
       - name: Checkout

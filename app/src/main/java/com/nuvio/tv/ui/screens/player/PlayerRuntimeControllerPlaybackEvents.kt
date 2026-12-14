@@ -26,7 +26,13 @@ import com.nuvio.tv.data.repository.cleanedFacts
 import com.nuvio.tv.data.repository.recorderSettingsFacts
 import com.nuvio.tv.data.repository.routeFactsFromCapabilities
 import com.nuvio.tv.data.local.InternalPlayerEngine
+import com.nuvio.tv.data.local.NightClockPoint
 import com.nuvio.tv.data.local.NightModeLevel
+import com.nuvio.tv.data.local.PlayerSettings
+import com.nuvio.tv.data.local.msToNextMinute
+import com.nuvio.tv.data.local.nightPickStartsHold
+import com.nuvio.tv.data.local.nightWindowEndMillis
+import com.nuvio.tv.data.local.resolveNightMode
 import com.nuvio.tv.data.local.rememberedNightModeLevel
 import com.nuvio.tv.data.local.SubtitleStyleSettings
 import com.nuvio.tv.data.mediaserver.ServerItemRef
@@ -40,6 +46,9 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import com.nuvio.tv.core.player.PlaceholderStreamPolicy
@@ -281,6 +290,66 @@ internal fun PlayerRuntimeController.applyNightMode(level: NightModeLevel) {
     }
 }
 
+/** Applies the level the stored level, the schedule and a hand-set level add up to right now. */
+internal fun PlayerRuntimeController.applyResolvedNightMode(settings: PlayerSettings) {
+    applyNightResolution(settings, midFilm = hasRenderedFirstFrame)
+    nightScheduleJob?.cancel()
+    nightScheduleJob = if (settings.nightSchedule.isActive) {
+        scope.launch {
+            _uiState.map { it.isPlaying }.distinctUntilChanged().collectLatest { playing ->
+                if (!playing) return@collectLatest
+                applyNightResolution(currentPlayerSettingsForReport, midFilm = true)
+                while (true) {
+                    delay(msToNextMinute(NightClockPoint.at(System.currentTimeMillis())) + NIGHT_SCHEDULE_TICK_MARGIN_MS)
+                    applyNightResolution(currentPlayerSettingsForReport, midFilm = true)
+                }
+            }
+        }
+    } else {
+        null
+    }
+}
+
+private const val NIGHT_SCHEDULE_TICK_MARGIN_MS = 50L
+
+/**
+ * On mpv night mode needs decoded sound, so switching it on or off mid-film would re-open the sound between bitstream
+ * and decoded, with a gap and a possible sync shift. There the schedule waits for the next start.
+ */
+private fun PlayerRuntimeController.applyNightResolution(settings: PlayerSettings, midFilm: Boolean = false) {
+    val resolution = resolveNightMode(
+        base = settings.nightMode,
+        schedule = settings.nightSchedule,
+        override = settings.nightOverrideLevel,
+        overrideUntilMillis = settings.nightOverrideUntilMillis,
+        clock = NightClockPoint.at(System.currentTimeMillis())
+    )
+    if (resolution.level != _uiState.value.nightMode) {
+        if (midFilm && isUsingMpvEngine() && mpvView?.nightModeSwitchesSoundOutput(resolution.level) == true) return
+        applyNightMode(resolution.level)
+    }
+    if (resolution.scheduleUntilMinute != _uiState.value.nightScheduleUntilMinute) {
+        _uiState.update { it.copy(nightScheduleUntilMinute = resolution.scheduleUntilMinute) }
+    }
+}
+
+/** A level picked in the player: while the schedule's window is open it holds until the window ends. */
+internal fun PlayerRuntimeController.setNightModeByHand(level: NightModeLevel) {
+    applyNightMode(level)
+    val settings = currentPlayerSettingsForReport
+    val clock = NightClockPoint.at(System.currentTimeMillis())
+    val windowEnd = nightWindowEndMillis(settings.nightSchedule, clock)
+    val holds = windowEnd != null && nightPickStartsHold(
+        settings.nightMode, settings.nightSchedule, settings.nightOverrideLevel, settings.nightOverrideUntilMillis, clock
+    )
+    if (windowEnd != null && holds) {
+        _uiState.update { it.copy(nightScheduleUntilMinute = null) }
+        scope.launch { playerSettingsDataStore.setNightOverride(level, windowEnd) }
+    } else {
+        scope.launch { playerSettingsDataStore.setNightMode(level) }
+    }
+}
+
 /**
  * Adding the processor needs the sink to rebuild its chain. Turning everything off does
  * not: the processor eases back to unity and drops out at the next flush, so the level
@@ -433,6 +502,7 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                                 markMpvChaptersStale()
                                 recordPlayedRelease()
                                 noteHdmiOutputSoon()
+                                refreshAudioDelayFormatClass("playback started")
                                 resetMpvStartupWatchdog()
                                 scheduleMpvStableProgressReset()
                                 val clickToFirstFrameMs = launchStartedAtElapsedMs
@@ -568,12 +638,13 @@ internal fun PlayerRuntimeController.startProgressUpdates() {
                     playerReportsLive = player.isCurrentMediaItemLive,
                     isPlaying = player.isPlaying
                 )
-                playbackAnalyticsDiagnostics.recordProgressSnapshot(
+                val freezeHeld = playbackAnalyticsDiagnostics.recordProgressSnapshot(
                     player = player,
                     hasRenderedFirstFrame = hasRenderedFirstFrame,
                     rebufferCount = rebufferCount,
                     rebufferTotalMs = rebufferTotalMs
                 )
+                if (freezeHeld) reseekFrozenPlayback(player, pos)
                 // Update torrent rebuffer progress from ExoPlayer's buffer state
                 if (isTorrentStream && _uiState.value.isBuffering && hasRenderedFirstFrame) {
                     val bufferedAheadMs = (player.bufferedPosition - pos).coerceAtLeast(0)
@@ -2542,10 +2613,7 @@ fun PlayerRuntimeController.onEvent(
             }
         }
         is PlayerEvent.OnSetNightMode -> {
-            applyNightMode(event.level)
-            scope.launch {
-                playerSettingsDataStore.setNightMode(event.level)
-            }
+            setNightModeByHand(event.level)
         }
         is PlayerEvent.OnSetCenterMixLevelDb -> {
             val clampedDb = event.db.coerceIn(DIALOGUE_BOOST_MIN_DB, DIALOGUE_BOOST_MAX_DB)
@@ -3117,6 +3185,22 @@ fun PlayerRuntimeController.onEvent(
             )
             switchToInternalPlayerEngine(InternalPlayerEngine.MVP_PLAYER, reason = "user-error-dialog-switch-to-mpv")
         }
+        PlayerEvent.OnPlayWithoutAudio -> {
+            _uiState.update {
+                it.copy(
+                    canPlayWithoutAudio = false,
+                    error = null,
+                    isBuffering = true,
+                    showLoadingOverlay = true,
+                    showPauseOverlay = false
+                )
+            }
+            pendingAudioPcmFallbackRebuild = true
+            audioDisabledForcedStreamUrls.add(currentStreamUrl)
+            retryCurrentStreamWithAudioDisabled(
+                _exoPlayer?.currentPosition ?: _playbackTimeline.value.currentPosition
+            )
+        }
         PlayerEvent.OnShowStreamInfo -> {
             val info = buildStreamInfoData()
             _uiState.update {
@@ -3665,3 +3749,46 @@ private fun PlayerRuntimeController.autoSpeedupKeeper(): com.nuvio.tv.core.playe
 }
 
 private const val FULL_MARGIN_BYTES = 2 * 1024 * 1024
+
+/** Playback that says it is playing while the position stands still gets one seek to the same spot. */
+internal fun PlayerRuntimeController.reseekFrozenPlayback(player: Player, positionMs: Long) {
+    val nowMs = android.os.SystemClock.elapsedRealtime()
+    val routeKey = runCatching { AudioOutputRouteDetector.detect(context)?.key }.getOrNull()
+    // Decoded sound keeps its clock without a bitstream output; only a bitstream route can stand still for a lost output.
+    val outputReady = if (isAudioOutputBypassing) {
+        AudioSinkStuckDetector.outputPresent(PassthroughOutputReturn.liveEncodings(context), routeKey)
+    } else {
+        routeKey != null
+    }
+    val decision = AudioSinkStuckDetector.decide(
+        outputReady = outputReady,
+        recoveryRunning = playbackRecoveryJob?.isActive == true,
+        tunneling = _uiState.value.tunnelingEnabled,
+        nowMs = nowMs,
+        lastOutputChangeMs = lastOutputChangeForTunnelMs
+    )
+    val route = "bypass=$isAudioOutputBypassing iec=${playbackSpeedAwareAudioSink?.isIecHbrActive() == true} route=$routeKey"
+    if (decision != AudioSinkStuckDetector.Decision.FIRE) {
+        Log.i("NuvioPosFreeze", "FREEZE_RECOVER held decision=$decision positionMs=$positionMs $route")
+        return
+    }
+    val reseek = positionStallRecovery.shouldReseek(
+        nowMs = nowMs,
+        streamKey = currentStreamUrl,
+        seekable = player.isCurrentMediaItemSeekable,
+        userSeeking = previewDisplayPosition() != null || _uiState.value.pendingSeekPosition != null || scrubHoldPaused
+    )
+    if (!reseek) return
+    playbackAnalyticsDiagnostics.recordStallReseek(positionMs, positionStallRecovery.reseekCount, route)
+    com.nuvio.tv.core.report.PlaybackRecorder.event(
+        com.nuvio.tv.core.report.RecorderEvent.STALL,
+        "freeze_recover reseek attempt=${positionStallRecovery.reseekCount} $route"
+    )
+    // Set only across the call: the player reports the seek and its buffering before seekTo returns.
+    positionStallSelfSeek = true
+    try {
+        player.seekTo(positionMs)
+    } finally {
+        positionStallSelfSeek = false
+    }
+}

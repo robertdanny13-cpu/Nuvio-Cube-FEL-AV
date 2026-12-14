@@ -2,7 +2,7 @@
 
 package com.nuvio.tv.ui.screens.settings
 
-import com.nuvio.tv.ui.theme.NuvioPrimitives
+import com.nuvio.tv.ui.v2.components.arcSurfaceColor
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.util.keepLtr
 
@@ -307,8 +307,8 @@ internal fun LazyListScope.diagnosticsCardItems(
                 stringResource(R.string.diag_label_result),
                 diagnostics.result,
                 valueColor = when {
-                    diagnostics.result.startsWith("Error", ignoreCase = true) -> Color(0xFFF44336)
-                    diagnostics.result == "Played" -> NuvioPrimitives.success
+                    diagnostics.result.startsWith("Error", ignoreCase = true) -> NuvioTheme.colors.Error
+                    diagnostics.result == "Played" -> NuvioTheme.colors.Success
                     else -> NuvioTheme.colors.TextPrimary
                 }
             )
@@ -322,10 +322,11 @@ internal fun DiagnosticsSectionCard(
 ) {
     Card(
         onClick = { /* read-only */ },
-        modifier = Modifier.fillMaxWidth().settingsSubmenuSurface(),
+        modifier = Modifier.fillMaxWidth().settingsSubmenuSurface(10.dp),
         colors = CardDefaults.colors(
-            containerColor = settingsItemColor(Color.Black.copy(alpha = 0.85f)),
-            focusedContainerColor = Color.White.copy(alpha = 0.14f)
+            containerColor = settingsSubmenuCardColor(settingsItemColor(Color.Black.copy(alpha = 0.85f))),
+            // A large read-only card: its ring marks focus, so the wash stays faint in the dark looks.
+            focusedContainerColor = arcSurfaceColor(Color.White.copy(alpha = 0.14f))
         ),
         border = CardDefaults.border(
             focusedBorder = Border(

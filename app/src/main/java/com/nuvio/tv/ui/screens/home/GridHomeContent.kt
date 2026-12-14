@@ -1,6 +1,8 @@
 package com.nuvio.tv.ui.screens.home
 
 import com.nuvio.tv.data.mediaserver.ServerCatalog
+import com.nuvio.tv.ui.v2.components.arcSurfaceColor
+import com.nuvio.tv.ui.v2.components.arcTileBorder
 import com.nuvio.tv.ui.v2.components.sidebarPageContent
 
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -440,6 +442,8 @@ fun GridHomeContent(
                         }
                         result.addAll(trimmed)
                         result.add(seeAllItem)
+                    } else if (item is GridItem.CollectionHeader) {
+                        result.addAll(sectionContent)
                     } else {
                         result.addAll(sectionContent.take(maxItems))
                     }
@@ -824,7 +828,7 @@ fun GridHomeContent(
                             focusRequester = focusRequester ?: focusRequesters.getOrPut(itemKey) { FocusRequester() },
                             posterCardStyle = posterCardStyle,
                             showLabel = uiState.posterLabelsEnabled,
-                            isWatched = isCatalogItemWatched(gridItem.item),
+                            isWatched = com.nuvio.tv.ui.components.rememberPosterWatched(gridItem.item, isCatalogItemWatched),
                             onFocused = remember(itemKey, gridItem.item) {
                                 {
                                     lastFocusedGridItemKey.value = itemKey
@@ -1034,10 +1038,11 @@ private fun SeeAllGridCard(
                 shape = seeAllCardShape
             ),
             colors = CardDefaults.colors(
-                containerColor = NuvioTheme.colors.BackgroundCard,
-                focusedContainerColor = NuvioTheme.colors.BackgroundCard
+                containerColor = arcSurfaceColor(NuvioTheme.colors.BackgroundCard),
+                focusedContainerColor = arcSurfaceColor(NuvioTheme.colors.BackgroundCard)
             ),
             border = CardDefaults.border(
+                border = arcTileBorder(seeAllCardShape),
                 focusedBorder = Border(
                     border = NuvioTheme.focusRing.border(posterCardStyle.focusedBorderWidth),
                     shape = seeAllCardShape
@@ -1129,10 +1134,11 @@ private fun GridCollectionFolderCard(
             },
         shape = CardDefaults.shape(shape = cardShape),
         colors = CardDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundCard,
-            focusedContainerColor = NuvioTheme.colors.BackgroundCard
+            containerColor = arcSurfaceColor(NuvioTheme.colors.BackgroundCard),
+            focusedContainerColor = arcSurfaceColor(NuvioTheme.colors.BackgroundCard)
         ),
         border = CardDefaults.border(
+            border = if (coverRequest == null) arcTileBorder(cardShape) else Border.None,
             focusedBorder = Border(
                 border = NuvioTheme.focusRing.border(posterCardStyle.focusedBorderWidth),
                 shape = cardShape
