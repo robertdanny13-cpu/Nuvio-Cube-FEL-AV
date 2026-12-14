@@ -412,8 +412,8 @@ class PlaybackSettingsViewModel @Inject constructor(
         playerSettingsDataStore.setFireTvFelSeamlessFix(enabled)
     }
 
-    suspend fun setFireTvFelTrueHdIecOffsetMs(ms: Int) {
-        playerSettingsDataStore.setFireTvFelTrueHdIecOffsetMs(ms)
+    suspend fun setFireTvFelTrueHdLipsync(enabled: Boolean) {
+        playerSettingsDataStore.setFireTvFelTrueHdLipsync(enabled)
     }
 
     suspend fun setStripHdr10PlusSei(enabled: Boolean) {

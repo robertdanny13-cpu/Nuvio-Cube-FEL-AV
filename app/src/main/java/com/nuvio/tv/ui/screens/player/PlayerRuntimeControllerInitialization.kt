@@ -3872,7 +3872,7 @@ internal fun surroundTargetToOutputChannels(
  * its position is moved by this much (the setting's slider). Zero off the Cube.
  */
 internal fun trueHdIecOffsetMsFor(settings: PlayerSettings): Int =
-    if (com.nuvio.tv.core.player.firetvfel.FireTvFel.available()) settings.fireTvFelTrueHdIecOffsetMs else 0
+    if (com.nuvio.tv.core.player.firetvfel.FireTvFel.available() && settings.fireTvFelTrueHdLipsync) 130 else 0
 
 internal fun audioPathChannelCount(encoding: Int, channelConfig: Int, source: Format?): Int =
     if (encoding == C.ENCODING_E_AC3_JOC) {

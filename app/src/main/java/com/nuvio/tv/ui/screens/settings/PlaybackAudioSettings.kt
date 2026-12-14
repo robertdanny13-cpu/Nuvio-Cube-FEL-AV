@@ -170,16 +170,12 @@ private fun SurroundSettingsRows(
     val context = LocalContext.current
 
     if (com.nuvio.tv.core.player.firetvfel.FireTvFel.available()) {
-        SliderSettingsItem(
+        SettingsToggleRow(
             title = stringResource(R.string.firetv_truehd_iec_offset_title),
             subtitle = stringResource(R.string.firetv_truehd_iec_offset_sub),
-            value = settings.fireTvFelTrueHdIecOffsetMs,
-            valueText = "${settings.fireTvFelTrueHdIecOffsetMs} ms",
-            minValue = -300,
-            maxValue = 300,
-            step = 5,
-            enabled = enabled,
-            onValueChange = { ms -> onUpdate { setFireTvFelTrueHdIecOffsetMs(ms) } }
+            checked = settings.fireTvFelTrueHdLipsync,
+            onToggle = { onUpdate { setFireTvFelTrueHdLipsync(!settings.fireTvFelTrueHdLipsync) } },
+            enabled = enabled
         )
     }
 
