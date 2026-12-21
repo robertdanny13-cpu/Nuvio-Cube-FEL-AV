@@ -1,0 +1,81 @@
+name: Auto-update Nuvio Arc FEL from upstream Arc
+
+# Once a day: if ysosrs123/NuvioTV-Fork has a newer release tag than the one Nuvio Arc FEL (branch arc8-fel) is
+# based on, merge that tag into arc8-fel, bump UPSTREAM_VERSION in build-fel.yml, push, and start a release build.
+# The build publishes a GitHub release, which Obtainium on the Cube picks up.
+# A merge conflict stops this run (GitHub mails a failure); then the merge has to be resolved by hand.
+
+on:
+  schedule:
+    - cron: "17 4 * * *"   # 04:17 UTC = 05:17 NL (winter time)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: auto-update-arc-fel
+  cancel-in-progress: false
+
+env:
+  BRANCH: arc8-fel
+  UPSTREAM_URL: https://github.com/ysosrs123/NuvioTV-Fork.git
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout arc8-fel
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BRANCH }}
+          fetch-depth: 0
+
+      - name: Find newest upstream release
+        id: check
+        run: |
+          git fetch --no-tags "$UPSTREAM_URL" '+refs/tags/*:refs/upstream-tags/*'
+          CURRENT="$(sed -n 's/^ *UPSTREAM_VERSION: *//p' .github/workflows/build-fel.yml | head -n1)"
+          # Arc release tags look like 1.2.0-arc.8 / 1.2.0-arc.6.1; take the highest by version order.
+          LATEST="$(git for-each-ref --format='%(refname:strip=2)' refs/upstream-tags | grep -E '^[0-9]+\.[0-9]+\.[0-9]+-arc\.[0-9]+(\.[0-9]+)*$' | sort -V | tail -n1)"
+          echo "current=$CURRENT latest=$LATEST"
+          echo "current=$CURRENT" >> "$GITHUB_OUTPUT"
+          echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
+          if [ -n "$LATEST" ] && [ "$LATEST" != "$CURRENT" ] && [ "$(printf '%s\n%s\n' "$CURRENT" "$LATEST" | sort -V | tail -n1)" = "$LATEST" ]; then
+            echo "update=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "update=false" >> "$GITHUB_OUTPUT"
+            echo "Nuvio Arc FEL is up to date ($CURRENT)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Merge upstream release into arc8-fel
+        if: steps.check.outputs.update == 'true'
+        env:
+          LATEST: ${{ steps.check.outputs.latest }}
+          CURRENT: ${{ steps.check.outputs.current }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git merge --no-edit -m "Merge upstream Nuvio Arc $LATEST into arc8-fel" "refs/upstream-tags/$LATEST"; then
+            echo "::error::Merge conflict with upstream $LATEST. Resolve by hand; nothing was pushed."
+            git diff --name-only --diff-filter=U | sed 's/^/conflict: /'
+            git merge --abort
+            exit 1
+          fi
+          sed -i "s/^\( *UPSTREAM_VERSION: *\).*/\1$LATEST/" .github/workflows/build-fel.yml
+          git commit -am "build-fel: UPSTREAM_VERSION $LATEST"
+          # Quick check that the FEL hooks survived the merge.
+          for f in app/src/main/java/com/nuvio/tv/core/player/firetvfel/FireTvFel.kt app/src/main/cpp/firetvfel/firetvfel_jni.cpp; do
+            [ -f "$f" ] || { echo "::error::$f is missing after the merge"; exit 1; }
+          done
+          grep -rq "FireTvFelCodecAdapterFactory" app/src/main/java || { echo "::error::FEL codec hook missing after the merge"; exit 1; }
+          git push origin "HEAD:$BRANCH"
+          echo "Merged upstream $LATEST (was $CURRENT) into $BRANCH." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Start the release build
+        if: steps.check.outputs.update == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build-fel.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH" -f variant=release
