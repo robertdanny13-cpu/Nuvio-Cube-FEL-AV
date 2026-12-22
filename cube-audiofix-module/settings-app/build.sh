@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 SDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:?set ANDROID_HOME}}
 BT=$SDK/build-tools/$(ls "$SDK/build-tools" | sort -V | tail -n1)
-JAR=$SDK/platforms/$(ls "$SDK/platforms" | sort -V | tail -n1)/android.jar
+JAR=$SDK/platforms/$(ls "$SDK/platforms" | grep -v -i -E "beta|preview|ext" | sort -V | tail -n1)/android.jar
 echo "build-tools: $BT"; echo "android.jar: $JAR"
 rm -rf build && mkdir -p build/gen build/classes build/dex
 "$BT/aapt2" compile --dir res -o build/res.zip

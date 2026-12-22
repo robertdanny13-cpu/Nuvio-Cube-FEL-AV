@@ -76,8 +76,11 @@ public class MainActivity extends Activity {
             sw.setEnabled(false);
             sw.setBackground(focusBackground());
             sw.setPadding(dp(12), dp(8), dp(12), dp(8));
-            sw.setOnCheckedChangeListener((button, checked) -> {
-                if (!updating) setFix(index, checked);
+            sw.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+                @Override
+                public void onCheckedChanged(android.widget.CompoundButton button, boolean checked) {
+                    if (!updating) setFix(index, checked);
+                }
             });
             switches[i] = sw;
             row.addView(sw);
@@ -90,7 +93,12 @@ public class MainActivity extends Activity {
         Button restart = new Button(this);
         restart.setText("Nuvio / Arc nu afsluiten (start daarna opnieuw)");
         restart.setAllCaps(false);
-        restart.setOnClickListener(v -> restartApps());
+        restart.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                restartApps();
+            }
+        });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(16);
@@ -111,14 +119,14 @@ public class MainActivity extends Activity {
     }
 
     private void refresh() {
-        io.execute(() -> {
-            String out = su("if [ -d " + MODULE_DIR + " ]; then echo module; "
+        io.execute(new Runnable() { @Override public void run() {
+            final String out = su("if [ -d " + MODULE_DIR + " ]; then echo module; "
                 + "[ -e " + MODULE_DIR + "/disable ] && echo moduleoff; "
                 + "for f in disable_buffers disable_dts_sync disable_iec_sync; do "
                 + "[ -e " + MODULE_DIR + "/$f ] && echo $f; done; fi; "
                 + "magisk --sqlite \"SELECT value FROM settings WHERE key='zygisk'\" 2>/dev/null");
-            main.post(() -> show(out));
-        });
+            main.post(new Runnable() { @Override public void run() { show(out); } });
+        } });
     }
 
     private void show(String out) {
@@ -144,11 +152,11 @@ public class MainActivity extends Activity {
         switches[0].requestFocus();
     }
 
-    private void setFix(int index, boolean on) {
-        String file = MODULE_DIR + "/" + FIXES[index][0];
-        io.execute(() -> {
-            String out = su(on ? "rm -f " + file + " && echo ok" : "touch " + file + " && echo ok");
-            main.post(() -> {
+    private void setFix(final int index, final boolean on) {
+        final String file = MODULE_DIR + "/" + FIXES[index][0];
+        io.execute(new Runnable() { @Override public void run() {
+            final String out = su(on ? "rm -f " + file + " && echo ok" : "touch " + file + " && echo ok");
+            main.post(new Runnable() { @Override public void run() {
                 if (out == null || !out.contains("ok")) {
                     status.setText("Opslaan mislukt (geen root-toegang?).");
                     refresh();
@@ -156,20 +164,23 @@ public class MainActivity extends Activity {
                     status.setText(FIXES[index][1] + (on ? " aan" : " uit")
                         + ". Geldt bij de volgende start van Nuvio / Arc.");
                 }
-            });
-        });
+            } });
+        } });
     }
 
     private void restartApps() {
         StringBuilder cmd = new StringBuilder();
         for (String app : APPS) cmd.append("am force-stop ").append(app).append("; ");
         cmd.append("echo ok");
-        io.execute(() -> {
-            String out = su(cmd.toString());
-            main.post(() -> status.setText(out != null && out.contains("ok")
-                ? "Nuvio / Arc afgesloten. Start de app opnieuw om de instellingen te gebruiken."
-                : "Afsluiten mislukt (geen root-toegang?)."));
-        });
+        final String command = cmd.toString();
+        io.execute(new Runnable() { @Override public void run() {
+            final String out = su(command);
+            main.post(new Runnable() { @Override public void run() {
+                status.setText(out != null && out.contains("ok")
+                    ? "Nuvio / Arc afgesloten. Start de app opnieuw om de instellingen te gebruiken."
+                    : "Afsluiten mislukt (geen root-toegang?).");
+            } });
+        } });
     }
 
     /** Runs a shell command as root; returns its output, or null without root. */
