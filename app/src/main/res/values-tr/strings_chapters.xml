@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-
-    <!-- Nuvio-test additions -->
-    <string name="player_chapter_named">Sahne %1$d: %2$s</string>
-    <string name="player_chapter_now_playing">Şimdi oynatılıyor</string>
-    <string name="playback_chapters">Oynatıcıda Sahneler</string>
-    <string name="playback_chapters_sub">Sahneleri olan filmler için: Sahneler düğmesi, zaman çizelgesinde işaretler ve sahnenin adı</string>
-</resources>
