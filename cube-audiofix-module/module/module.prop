@@ -1,0 +1,6 @@
+id=nuvio_cube_audiofix
+name=Nuvio Cube audio fixes
+version=2026.12.22.1
+versionCode=2026122201
+author=robertdanny13-cpu
+description=Audio fixes from Nuvio Arc FEL for stock Nuvio / Nuvio Arc on Fire TV Cube 3: larger TrueHD/DTS buffers, DTS lip sync +130 ms, IEC TrueHD/DTS lip sync +130 ms. Needs Zygisk; use with the Fire TV AV module.

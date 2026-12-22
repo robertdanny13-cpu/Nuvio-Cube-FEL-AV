@@ -1,0 +1,46 @@
+name: Build Nuvio Cube audio fixes module
+
+# Builds the Magisk/Zygisk module in cube-audiofix-module/ and publishes it as a GitHub prerelease
+# (tag audiofix-v<version>), never as "latest", so Obtainium and the in-app updater of Nuvio Arc FEL
+# keep pointing at the app releases.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["cube-audiofix-module/**", ".github/workflows/build-audiofix-module.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          echo "NDK: ${ANDROID_NDK_LATEST_HOME}"
+          cube-audiofix-module/build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nuvio-cube-audiofix
+          path: cube-audiofix-module/dist/*.zip
+
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="$(sed -n 's/^version=//p' cube-audiofix-module/module/module.prop | tr -d '\r')"
+          ZIP="cube-audiofix-module/dist/nuvio-cube-audiofix-${VER}.zip"
+          TAG="audiofix-v${VER}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" --clobber
+          else
+            gh release create "$TAG" "$ZIP" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Nuvio Cube audio fixes ${VER}" \
+              --notes "Magisk/Zygisk-module met de audiofixes van Nuvio Arc FEL voor de originele Nuvio / Nuvio Arc op de Fire TV Cube 3. Zie cube-audiofix-module/README.md."
+          fi
