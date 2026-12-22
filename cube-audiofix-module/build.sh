@@ -15,6 +15,7 @@ for abi in armeabi-v7a:armv7a-linux-androideabi28 arm64-v8a:aarch64-linux-androi
     -ffile-prefix-map="$PWD"=. -static-libstdc++ -Wall -Wextra -Wno-unused-parameter -Werror \
     -Wl,--gc-sections -Wl,--exclude-libs,ALL -Wl,-s jni/audiofix.cpp -o build/zip/zygisk/$a.so -llog
 done
-cp module/module.prop README.md build/zip/
+cp module/module.prop module/customize.sh README.md build/zip/
+if [ -f settings-app/build/settings.apk ]; then cp settings-app/build/settings.apk build/zip/settings.apk; fi
 (cd build/zip && zip -qr9 "../../$OUT" .)
 ls -la "$OUT"

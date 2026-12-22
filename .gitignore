@@ -64,3 +64,6 @@ AGENTS.md
 docs/
 status-page/
 sentry.properties
+cube-audiofix-module/settings-app/build/
+cube-audiofix-module/build/
+cube-audiofix-module/dist/

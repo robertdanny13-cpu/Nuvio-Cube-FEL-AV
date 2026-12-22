@@ -40,7 +40,13 @@ adb reboot
 Controleren: `adb shell logcat -s NuvioAudioFix` en een film starten. Je ziet regels zoals
 `installed: buffers=1 dts_sync=1 iec_sync=1`, `stream buffer ... -> ... bytes` en `play position +130 ms`.
 
-## Een fix uitzetten
+## Instellingen-app
+
+De module installeert de app **Nuvio audio fixes** mee (bij je apps op de Fire TV). Daarin zet je elke fix
+aan of uit en kun je Nuvio / Arc afsluiten zodat een wijziging meteen geldt. De app heeft root nodig: sta dat
+toe als Magisk erom vraagt. Lukt de automatische installatie niet, installeer dan `settings.apk` uit de zip.
+
+## Een fix uitzetten zonder de app
 
 Maak een leeg bestand in de modulemap en start de app opnieuw:
 
