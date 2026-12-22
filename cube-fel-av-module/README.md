@@ -40,13 +40,18 @@ adb reboot
 De instellingen-app **Nuvio FEL + audio** wordt meegeïnstalleerd (bij je apps). Daarin zet je elk onderdeel aan
 of uit; de app heeft root nodig. Lukt de automatische installatie niet, installeer dan `settings.apk` uit de zip.
 
+**Meldingen in beeld:** tijdens het afspelen toont de app kort wat de module doet, bijvoorbeeld
+"Dolby Vision FEL actief (3840x2160)", "Seamless-naad: EOS gefilterd", "Audio: DTS lipsync +130 ms" of een
+waarschuwing als Nuvio / Arc 64-bit draait (FEL werkt alleen 32-bit). De laatste meldingen staan ook in de app.
+Open de app één keer na installatie, anders komen de meldingen niet aan.
+
 Controleren: `adb shell logcat -s NuvioFEL NuvioAudioFix dvfelplay` en een film starten. Je ziet o.a.
 `settings: fel=1 eos_filter=1 ...`, `FEL on: 3840x2160`, en bij een naad `EOS filter: removed ...`.
 
 ## Onderdelen uitzetten zonder de app
 
 Leeg bestand in `/data/adb/modules/nuvio_cube_fel_av/`, daarna de app opnieuw starten:
-`disable_fel`, `disable_eos`, `disable_buffers`, `disable_dts_sync`, `disable_iec_sync`.
+`disable_fel`, `disable_eos`, `disable_buffers`, `disable_dts_sync`, `disable_iec_sync`, `disable_notify`.
 
 ## Licentie
 

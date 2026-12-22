@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="nl.robertdanny.nuviocubeaudiofix"
-    android:versionCode="2026122203"
-    android:versionName="2026.12.22.3">
+    android:versionCode="2026122204"
+    android:versionName="2026.12.22.4">
 
     <uses-sdk android:minSdkVersion="25" android:targetSdkVersion="28" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -24,5 +24,10 @@
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+        <receiver android:name=".StatusReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="nl.robertdanny.nuviocubeaudiofix.STATUS" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

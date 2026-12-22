@@ -23,6 +23,7 @@
 #include "fel_engine.hpp"
 #include "zygisk.hpp"
 #include "eos_filter.hpp"
+#include "notify.hpp"
 #include "audio_fix.hpp"
 
 namespace {
@@ -475,13 +476,17 @@ void h_queueInputBuffer(JNIEnv* env, jobject thiz, jint index, jint offset, jint
         LOGI("EOS filter: removed %d B of end-of-sequence NALs at pts %lld", size - static_cast<jint>(kept),
              (long long)ptsUs);
       size = static_cast<jint>(kept);
+      notify::send(env, "Seamless-naad: EOS gefilterd, geen zwart beeld");
     }
   }
 
   if (auto* probing = std::get_if<StateProbingP7>(&slot->stream)) {
     FelHandle opened;
+    std::string note;
     ProbeStepResult res = probeAndOpenFel(g_felLib.api(), probing->width, probing->height,
-                                          probing->probes, data, static_cast<size_t>(size), opened);
+                                          probing->probes, data, static_cast<size_t>(size), opened, &note);
+    if (!note.empty())
+      notify::send(env, note);
     if (res == ProbeStepResult::NeedMoreAUs) {
       lk.unlock();
       o_queueInputBuffer(env, thiz, index, offset, size, ptsUs, flags);
@@ -706,6 +711,7 @@ public:
 
   void preAppSpecialize(zygisk::AppSpecializeArgs* args) override {
     std::string name = jstr(env_, args->nice_name);
+    notify::g_process = name;
     target_ = false;
     for (const char* pkg : kTargetPackages) {
       if (name == pkg)
@@ -720,10 +726,12 @@ public:
     if (dirfd >= 0) {
       auto off = [dirfd](const char* file) { return faccessat(dirfd, file, F_OK, 0) == 0; };
       g_felEnabled = !off("disable_fel");
+      audiofix::g_felWanted = g_felEnabled;
       g_eosFilter = !off("disable_eos");
       audiofix::g_flags.buffers = !off("disable_buffers");
       audiofix::g_flags.dtsSync = !off("disable_dts_sync");
       audiofix::g_flags.iecSync = !off("disable_iec_sync");
+      notify::g_enabled = !off("disable_notify");
     }
     if (g_felEnabled && (dirfd < 0 || !g_felLib.stageFromModuleDir(dirfd)))
       LOGE("cannot read %s from the module dir", kLibName);

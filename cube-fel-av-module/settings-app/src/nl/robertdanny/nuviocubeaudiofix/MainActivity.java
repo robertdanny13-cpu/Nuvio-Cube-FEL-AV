@@ -42,12 +42,15 @@ public class MainActivity extends Activity {
             "DTS via de Android-packer en via de IEC-packer van de app. De Fire TV AV-module corrigeert DTS niet."},
         {"disable_iec_sync", "TrueHD-lipsync +130 ms (IEC-packer)",
             "TrueHD dat de app zelf verpakt (IEC-packer van Arc). Raw TrueHD corrigeert de Fire TV AV-module al."},
+        {"disable_notify", "Meldingen in beeld",
+            "Korte melding bij het afspelen: FEL actief, EOS gefilterd, audio-correcties, 64-bit-waarschuwing."},
     };
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Switch[] switches = new Switch[FIXES.length];
     private TextView status;
+    private TextView recent;
     private boolean updating;
 
     @Override
@@ -108,12 +111,29 @@ public class MainActivity extends Activity {
         lp.topMargin = dp(16);
         root.addView(restart, lp);
 
+        root.addView(text("Laatste meldingen", 20, Color.WHITE));
+        recent = text("", 15, Color.rgb(170, 180, 200));
+        recent.setPadding(dp(12), dp(4), 0, dp(12));
+        root.addView(recent);
+        showRecent();
+
         root.addView(text("Controleren: adb shell logcat -s NuvioFEL NuvioAudioFix dvfelplay", 14, Color.rgb(120, 130, 150)));
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(root);
         setContentView(scroll);
         refresh();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (recent != null) showRecent();
+    }
+
+    private void showRecent() {
+        String log = getSharedPreferences(StatusReceiver.PREFS, MODE_PRIVATE).getString(StatusReceiver.KEY_LOG, "");
+        recent.setText(log.isEmpty() ? "Nog geen meldingen. Speel een film af in Nuvio / Arc." : log);
     }
 
     @Override
@@ -126,7 +146,7 @@ public class MainActivity extends Activity {
         io.execute(new Runnable() { @Override public void run() {
             final String out = su("if [ -d " + MODULE_DIR + " ]; then echo module; "
                 + "[ -e " + MODULE_DIR + "/disable ] && echo moduleoff; "
-                + "for f in disable_fel disable_eos disable_buffers disable_dts_sync disable_iec_sync; do "
+                + "for f in disable_fel disable_eos disable_buffers disable_dts_sync disable_iec_sync disable_notify; do "
                 + "[ -e " + MODULE_DIR + "/$f ] && echo $f; done; fi; "
                 + "magisk --sqlite \"SELECT value FROM settings WHERE key='zygisk'\" 2>/dev/null");
             main.post(new Runnable() { @Override public void run() { show(out); } });

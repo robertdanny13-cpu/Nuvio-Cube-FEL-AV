@@ -22,6 +22,7 @@
 #include <unordered_map>
 
 #include "zygisk.hpp"
+#include "notify.hpp"
 
 #define AF_LOGI(...) __android_log_print(ANDROID_LOG_INFO, "NuvioAudioFix", __VA_ARGS__)
 #define AF_LOGW(...) __android_log_print(ANDROID_LOG_WARN, "NuvioAudioFix", __VA_ARGS__)
@@ -51,6 +52,8 @@ struct Flags {
   bool iecSync = true;
 };
 inline Flags g_flags;
+inline bool g_felWanted = true;   // FEL part switched on (for the 64-bit warning)
+inline std::atomic<bool> g_warned64{false};
 
 enum class Kind : uint8_t {
   RawDts,      // shift (DTS lip sync)
@@ -164,24 +167,30 @@ void sniff(JNIEnv* env, jobject thiz, const uint8_t* data, size_t size) {
   if (!key)
     return;
   int type = firstBurstType(data, size);
-  std::lock_guard<std::mutex> lock(g_mutex);
-  auto it = g_tracks.find(key);
-  if (it == g_tracks.end() || it->second.kind != Kind::IecPending)
-    return;
-  Track& t = it->second;
-  t.sniffed += static_cast<int>(size);
-  if (type < 0 && t.sniffed < kIecSniffLimitBytes)
-    return;
-  g_pendingIec.fetch_sub(1, std::memory_order_relaxed);
-  if (type >= 0 && shiftsIecType(type)) {
-    t.kind = Kind::IecShift;
-    g_shifting.fetch_add(1, std::memory_order_relaxed);
-    AF_LOGI("IEC track: burst type 0x%02x, play position +%d ms (%d frames)", type, kLipSyncMs,
-         t.offsetFrames);
-  } else {
-    t.kind = Kind::IecOther;
-    AF_LOGI("IEC track: burst type 0x%02x, unchanged", type);
+  std::string note;
+  {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    auto it = g_tracks.find(key);
+    if (it == g_tracks.end() || it->second.kind != Kind::IecPending)
+      return;
+    Track& t = it->second;
+    t.sniffed += static_cast<int>(size);
+    if (type < 0 && t.sniffed < kIecSniffLimitBytes)
+      return;
+    g_pendingIec.fetch_sub(1, std::memory_order_relaxed);
+    if (type >= 0 && shiftsIecType(type)) {
+      t.kind = Kind::IecShift;
+      g_shifting.fetch_add(1, std::memory_order_relaxed);
+      AF_LOGI("IEC track: burst type 0x%02x, play position +%d ms (%d frames)", type, kLipSyncMs,
+           t.offsetFrames);
+      note = type == 0x16 ? "Audio: TrueHD (IEC) lipsync +130 ms" : "Audio: DTS (IEC) lipsync +130 ms";
+    } else {
+      t.kind = Kind::IecOther;
+      AF_LOGI("IEC track: burst type 0x%02x, unchanged", type);
+    }
   }
+  if (!note.empty())
+    notify::send(env, note);
 }
 
 // ---- hooks ----
@@ -212,8 +221,16 @@ jint h_setup(JNIEnv* env, jobject thiz, jobject weakThis, jobject attributes, ji
 
   bool rawDts = audioFormat == kEncodingDts || audioFormat == kEncodingDtsHd;
   bool iec = audioFormat == kEncodingIec61937;
-  if (wanted != bufferSize)
+  if (wanted != bufferSize) {
     AF_LOGI("encoding %d: stream buffer %d -> %d bytes", audioFormat, bufferSize, wanted);
+    const char* fmt = audioFormat == kEncodingTrueHd ? "TrueHD" : audioFormat == kEncodingDtsHd ? "DTS-HD" : "DTS";
+    std::string note = std::string("Audio: ") + fmt + "-buffer vergroot (" + std::to_string(bufferSize / 1024) + " KB -> " +
+                       std::to_string(wanted / 1024) + " KB)";
+    if (!(audioFormat == kEncodingDts || audioFormat == kEncodingDtsHd) || !g_flags.dtsSync)
+      notify::send(env, note);
+  }
+  if (sizeof(void*) == 8 && g_felWanted && !g_warned64.exchange(true))
+    notify::send(env, "Let op: deze app draait 64-bit, FEL werkt alleen in 32-bit (armeabi-v7a)");
   if (!(rawDts && g_flags.dtsSync) && !(iec && (g_flags.dtsSync || g_flags.iecSync)))
     return result;
 
@@ -229,6 +246,8 @@ jint h_setup(JNIEnv* env, jobject thiz, jobject weakThis, jobject attributes, ji
     return result;
 
   Track t{rawDts ? Kind::RawDts : Kind::IecPending, static_cast<jint>(rate * kLipSyncMs / 1000), 0};
+  bool rawDtsNote = false;
+  {
   std::lock_guard<std::mutex> lock(g_mutex);
   auto old = g_tracks.find(key);
   if (old != g_tracks.end()) {
@@ -242,9 +261,13 @@ jint h_setup(JNIEnv* env, jobject thiz, jobject weakThis, jobject attributes, ji
     g_shifting.fetch_add(1, std::memory_order_relaxed);
     AF_LOGI("raw DTS track (encoding %d, %d Hz): play position +%d ms (%d frames)", audioFormat, rate,
          kLipSyncMs, t.offsetFrames);
+    rawDtsNote = true;
   } else {
     g_pendingIec.fetch_add(1, std::memory_order_relaxed);
   }
+  }
+  if (rawDtsNote)
+    notify::send(env, wanted != bufferSize ? "Audio: DTS lipsync +130 ms, buffer vergroot" : "Audio: DTS lipsync +130 ms");
   return result;
 }
 

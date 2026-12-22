@@ -1,6 +1,6 @@
 id=nuvio_cube_fel_av
 name=Nuvio Cube FEL + audio fixes
-version=2026.12.22.1
-versionCode=2026122201
+version=2026.12.22.2
+versionCode=2026122202
 author=kushmint, daivietpda, robertdanny13-cpu
 description=Dolby Vision P7 FEL in stock Nuvio / Nuvio Arc on Fire TV Cube 3 (daivietpda's Cube3 module) plus the seamless-branching EOS filter and the audio fixes of Nuvio Arc FEL. Needs Zygisk and the Fire TV AV module. Set Dolby Vision Handling to Off (native). Settings app included.
