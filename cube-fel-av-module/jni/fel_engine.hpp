@@ -6,6 +6,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/mman.h>
+#include <atomic>
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <unistd.h>
@@ -30,6 +31,10 @@
 namespace nuvio_fel {
 
 inline constexpr const char* kLibName = "libdvfelplay.so";
+// Name the library is loaded under. Deliberately without "dvfelplay": Nuvio Arc's stats panel looks for that
+// name in /proc/self/maps to say "FEL via system module". The module adds a marker with that name only once
+// FEL really starts (markFelActive), so the panel confirms real FEL instead of "library loaded".
+inline constexpr const char* kLoadName = "libnvfp.so";
 
 struct dvfp;
 
@@ -266,7 +271,7 @@ private:
   }
 
   void* loadViaMemfd() const {
-    int mfd = static_cast<int>(syscall(__NR_memfd_create, kLibName, 1U /* MFD_CLOEXEC */));
+    int mfd = static_cast<int>(syscall(__NR_memfd_create, kLoadName, 1U /* MFD_CLOEXEC */));
     if (mfd < 0) {
       LOGW("memfd_create failed (%d): trying code_cache fallback", errno);
       return nullptr;
@@ -280,7 +285,7 @@ private:
     android_dlextinfo ext{};
     ext.flags = ANDROID_DLEXT_USE_LIBRARY_FD;
     ext.library_fd = mfd;
-    void* h = android_dlopen_ext(kLibName, RTLD_NOW, &ext);
+    void* h = android_dlopen_ext(kLoadName, RTLD_NOW, &ext);
     close(mfd);
     if (!h)
       LOGW("android_dlopen_ext %s failed (%s): trying code_cache fallback", kLibName, dlerror());
@@ -290,7 +295,7 @@ private:
   void* loadViaCodeCache(const std::string& appDataDir) const {
     std::string dir = appDataDir + "/code_cache";
     mkdir(dir.c_str(), 0700);
-    std::string path = dir + "/.dvfelplay.so";
+    std::string path = dir + "/.nvfp.so";
     int fd = open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0700);
     if (fd < 0) {
       LOGE("code_cache open %s failed (%d)", path.c_str(), errno);
@@ -321,6 +326,27 @@ enum class ProbeStepResult {
   Passthrough,
 };
 
+// Maps a small memfd named "dvfelplay-fel-active" into this process once FEL composition has started, so Nuvio
+// Arc's stats panel (which reads /proc/self/maps for "dvfelplay") shows "FEL via system module" only for real FEL.
+inline void markFelActive() {
+  static std::atomic<bool> done{false};
+  if (done.exchange(true))
+    return;
+  int fd = static_cast<int>(syscall(__NR_memfd_create, "dvfelplay-fel-active", 1U /* MFD_CLOEXEC */));
+  if (fd < 0) {
+    LOGW("FEL marker: memfd_create failed (%d)", errno);
+    return;
+  }
+  void* p = MAP_FAILED;
+  if (ftruncate(fd, 4096) == 0)
+    p = mmap(nullptr, 4096, PROT_READ, MAP_SHARED, fd, 0);
+  close(fd);
+  if (p == MAP_FAILED)
+    LOGW("FEL marker: mmap failed (%d)", errno);
+  else
+    LOGI("FEL marker mapped for the Arc stats panel");
+}
+
 inline ProbeStepResult probeAndOpenFel(const DvfpApi& api, int width, int height, int& probes,
                                        const uint8_t* data, size_t size, FelHandle& outHandle,
                                        std::string* note = nullptr) {
@@ -347,6 +373,7 @@ inline ProbeStepResult probeAndOpenFel(const DvfpApi& api, int width, int height
       LOGI("FEL on: %dx%d, libdvfelplay %s, dvfel %s", width, height, api.version(),
            api.module_version(mv, sizeof mv));
       outHandle = FelHandle(&api, h);
+      markFelActive();
       if (note)
         *note = "Dolby Vision FEL";
       return ProbeStepResult::Opened;

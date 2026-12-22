@@ -43,6 +43,11 @@ of uit; de app heeft root nodig. Lukt de automatische installatie niet, installe
 **Melding in beeld:** zodra FEL bij het afspelen actief wordt, toont de app kort "Dolby Vision FEL".
 Open de app één keer na installatie, anders komt de melding niet aan.
 
+**Statistiekpaneel van Nuvio Arc:** bij een FEL-film (Dolby Vision op Off (native)) toont de DV-regel
+`Profile 7.6 FEL · BL + EL · FEL via system module` pas zodra FEL echt actief is geworden (de module zet dan een
+merkteken dat Arc herkent). Staat er `EL decode not confirmed`, dan is FEL niet gestart. Arc onthoudt dit per
+sessie: na één film met FEL blijft de regel staan tot je Arc afsluit.
+
 Controleren: `adb shell logcat -s NuvioFEL NuvioAudioFix dvfelplay` en een film starten. Je ziet o.a.
 `settings: fel=1 eos_filter=1 ...`, `FEL on: 3840x2160`, en bij een naad `EOS filter: removed ...`.
 

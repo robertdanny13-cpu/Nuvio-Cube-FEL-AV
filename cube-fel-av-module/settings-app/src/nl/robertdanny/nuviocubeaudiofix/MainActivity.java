@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
             "DTS via de Android-packer en via de IEC-packer van de app. De Fire TV AV-module corrigeert DTS niet."},
         {"disable_iec_sync", "TrueHD-lipsync +130 ms (IEC-packer)",
             "TrueHD dat de app zelf verpakt (IEC-packer van Arc). Raw TrueHD corrigeert de Fire TV AV-module al."},
-        {"disable_notify", "Meldingen in beeld",
+        {"disable_notify", "Melding \"Dolby Vision FEL\" in beeld",
             "Korte melding \"Dolby Vision FEL\" in beeld zodra FEL bij het afspelen actief wordt."},
     };
 
