@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="nl.robertdanny.nuviocubeaudiofix"
-    android:versionCode="2026122202"
-    android:versionName="2026.12.22.2">
+    android:versionCode="2026122203"
+    android:versionName="2026.12.22.3">
 
     <uses-sdk android:minSdkVersion="25" android:targetSdkVersion="28" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <application
-        android:label="Nuvio audio fixes"
+        android:label="Nuvio FEL + audio"
         android:icon="@mipmap/ic_launcher"
         android:banner="@drawable/banner"
         android:allowBackup="false"

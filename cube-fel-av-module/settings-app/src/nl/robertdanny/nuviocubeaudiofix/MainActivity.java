@@ -23,15 +23,19 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Settings for the "Nuvio Cube audio fixes" Magisk module. Each fix is on unless an empty
+ * Settings for the "Nuvio Cube FEL + audio fixes" Magisk module. Each fix is on unless an empty
  * disable_* file exists in the module directory; the module reads them when a Nuvio app starts.
  * Root (su) is needed because the module directory is under /data/adb.
  */
 public class MainActivity extends Activity {
-    private static final String MODULE_DIR = "/data/adb/modules/nuvio_cube_audiofix";
+    private static final String MODULE_DIR = "/data/adb/modules/nuvio_cube_fel_av";
     private static final String[] APPS = {"com.nuvio.tv.test", "com.nuvio.tv", "com.nuvio.app"};
 
     private static final String[][] FIXES = {
+        {"disable_fel", "Dolby Vision FEL (Profile 7)",
+            "Volledige FEL in de originele Nuvio / Arc via /dev/dvfel. Zet Dolby Vision-afhandeling in de app op Off (native)."},
+        {"disable_eos", "Seamless-branching-fix (EOS-filter)",
+            "Haalt end-of-sequence-markeringen uit de video (bijv. Avatar), zodat de tv niet ~2 s zwart wordt. Werkt alleen met FEL aan."},
         {"disable_buffers", "Grotere audiobuffers",
             "Raw TrueHD en DTS via de Android-packer: ongeveer 1 seconde buffer in plaats van een paar frames, tegen underruns."},
         {"disable_dts_sync", "DTS-lipsync +130 ms",
@@ -54,7 +58,7 @@ public class MainActivity extends Activity {
         root.setPadding(dp(48), dp(32), dp(48), dp(32));
         root.setBackgroundColor(Color.rgb(16, 20, 32));
 
-        TextView title = text("Nuvio audio fixes", 30, Color.WHITE);
+        TextView title = text("Nuvio FEL + audio", 30, Color.WHITE);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         root.addView(title);
         root.addView(text("Voor de originele Nuvio en Nuvio Arc op de Fire TV Cube 3. "
@@ -104,7 +108,7 @@ public class MainActivity extends Activity {
         lp.topMargin = dp(16);
         root.addView(restart, lp);
 
-        root.addView(text("Controleren: adb shell logcat -s NuvioAudioFix", 14, Color.rgb(120, 130, 150)));
+        root.addView(text("Controleren: adb shell logcat -s NuvioFEL NuvioAudioFix dvfelplay", 14, Color.rgb(120, 130, 150)));
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(root);
@@ -122,7 +126,7 @@ public class MainActivity extends Activity {
         io.execute(new Runnable() { @Override public void run() {
             final String out = su("if [ -d " + MODULE_DIR + " ]; then echo module; "
                 + "[ -e " + MODULE_DIR + "/disable ] && echo moduleoff; "
-                + "for f in disable_buffers disable_dts_sync disable_iec_sync; do "
+                + "for f in disable_fel disable_eos disable_buffers disable_dts_sync disable_iec_sync; do "
                 + "[ -e " + MODULE_DIR + "/$f ] && echo $f; done; fi; "
                 + "magisk --sqlite \"SELECT value FROM settings WHERE key='zygisk'\" 2>/dev/null");
             main.post(new Runnable() { @Override public void run() { show(out); } });

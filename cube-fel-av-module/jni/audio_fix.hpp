@@ -1,23 +1,13 @@
-// Nuvio Cube audio fixes: a Zygisk module for the stock Nuvio / Nuvio Arc apps on the Fire TV Cube 3.
+// audio_fix.hpp: audio fixes of the Nuvio Arc FEL build for stock Nuvio / Nuvio Arc on the Fire TV Cube 3,
+// via JNI hooks on android.media.AudioTrack (Android 9 / Fire OS 7 natives).
 //
-// It hooks a few JNI natives of android.media.AudioTrack inside those apps only and applies the audio
-// fixes of the Nuvio Arc FEL build, without changing the app:
-//
-//   1. Larger stream buffers for raw TrueHD and DTS (Android packer). The apps size these tracks for a few
-//      frames (about 40 ms for DTS-HD MA), which runs dry on the Cube while it also decodes Dolby Vision.
-//   2. DTS lip sync: +130 ms on the reported play position for raw DTS (Android packer). The Cube's raw
-//      route plays 130 ms late; the Fire TV AV module corrects TrueHD and DD/DD+ there, not DTS.
-//   3. IEC lip sync: +130 ms for TrueHD (MAT) and DTS bursts that the app packs itself (IEC 61937).
-//      The Fire TV AV module leaves app-packed TrueHD and DTS alone (it does correct app-packed DD/DD+,
-//      so those are left alone here).
-//
-// Raw TrueHD positions are NOT shifted: the Fire TV AV module already adds 130 ms to them.
-// Each fix is on by default; an empty file in the module directory turns one off (read at app start):
-//   disable_buffers, disable_dts_sync, disable_iec_sync
-//
-// AudioTrack natives as declared in Android 9 (Fire OS 7) android.media.AudioTrack.
+//   - Larger stream buffers for raw TrueHD and DTS (Android packer): about one second instead of a few frames.
+//   - DTS lip sync: +130 ms on the reported play position for raw DTS and for DTS the app packs as IEC 61937.
+//   - IEC lip sync: +130 ms for TrueHD (MAT) the app packs as IEC 61937.
+// Raw TrueHD and DD/DD+ are left alone: the Fire TV AV module already corrects those.
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
 
 #include <android/log.h>
 #include <fcntl.h>
@@ -33,14 +23,12 @@
 
 #include "zygisk.hpp"
 
-#define TAG "NuvioAudioFix"
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
-#define LOGW(...) __android_log_print(ANDROID_LOG_WARN, TAG, __VA_ARGS__)
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
+#define AF_LOGI(...) __android_log_print(ANDROID_LOG_INFO, "NuvioAudioFix", __VA_ARGS__)
+#define AF_LOGW(...) __android_log_print(ANDROID_LOG_WARN, "NuvioAudioFix", __VA_ARGS__)
+#define AF_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "NuvioAudioFix", __VA_ARGS__)
 
-namespace {
+namespace audiofix {
 
-constexpr const char* kTargetPackages[] = {"com.nuvio.tv.test", "com.nuvio.tv", "com.nuvio.app"};
 
 // android.media.AudioFormat / AudioTrack constants.
 constexpr jint kEncodingDts = 7;
@@ -62,7 +50,7 @@ struct Flags {
   bool dtsSync = true;
   bool iecSync = true;
 };
-Flags g_flags;
+inline Flags g_flags;
 
 enum class Kind : uint8_t {
   RawDts,      // shift (DTS lip sync)
@@ -188,11 +176,11 @@ void sniff(JNIEnv* env, jobject thiz, const uint8_t* data, size_t size) {
   if (type >= 0 && shiftsIecType(type)) {
     t.kind = Kind::IecShift;
     g_shifting.fetch_add(1, std::memory_order_relaxed);
-    LOGI("IEC track: burst type 0x%02x, play position +%d ms (%d frames)", type, kLipSyncMs,
+    AF_LOGI("IEC track: burst type 0x%02x, play position +%d ms (%d frames)", type, kLipSyncMs,
          t.offsetFrames);
   } else {
     t.kind = Kind::IecOther;
-    LOGI("IEC track: burst type 0x%02x, unchanged", type);
+    AF_LOGI("IEC track: burst type 0x%02x, unchanged", type);
   }
 }
 
@@ -213,7 +201,7 @@ jint h_setup(JNIEnv* env, jobject thiz, jobject weakThis, jobject attributes, ji
   jint result = o_setup(env, thiz, weakThis, attributes, sampleRate, channelMask, channelIndexMask,
                         audioFormat, wanted, mode, sessionId, nativeAudioTrack, offload);
   if (result != 0 && wanted != bufferSize) {
-    LOGW("encoding %d: %d-byte buffer refused (%d), keeping %d bytes", audioFormat, wanted, result,
+    AF_LOGW("encoding %d: %d-byte buffer refused (%d), keeping %d bytes", audioFormat, wanted, result,
          bufferSize);
     wanted = bufferSize;
     result = o_setup(env, thiz, weakThis, attributes, sampleRate, channelMask, channelIndexMask,
@@ -225,7 +213,7 @@ jint h_setup(JNIEnv* env, jobject thiz, jobject weakThis, jobject attributes, ji
   bool rawDts = audioFormat == kEncodingDts || audioFormat == kEncodingDtsHd;
   bool iec = audioFormat == kEncodingIec61937;
   if (wanted != bufferSize)
-    LOGI("encoding %d: stream buffer %d -> %d bytes", audioFormat, bufferSize, wanted);
+    AF_LOGI("encoding %d: stream buffer %d -> %d bytes", audioFormat, bufferSize, wanted);
   if (!(rawDts && g_flags.dtsSync) && !(iec && (g_flags.dtsSync || g_flags.iecSync)))
     return result;
 
@@ -252,7 +240,7 @@ jint h_setup(JNIEnv* env, jobject thiz, jobject weakThis, jobject attributes, ji
   g_tracks[key] = t;
   if (rawDts) {
     g_shifting.fetch_add(1, std::memory_order_relaxed);
-    LOGI("raw DTS track (encoding %d, %d Hz): play position +%d ms (%d frames)", audioFormat, rate,
+    AF_LOGI("raw DTS track (encoding %d, %d Hz): play position +%d ms (%d frames)", audioFormat, rate,
          kLipSyncMs, t.offsetFrames);
   } else {
     g_pendingIec.fetch_add(1, std::memory_order_relaxed);
@@ -347,7 +335,7 @@ bool hookOne(zygisk::Api* api, JNIEnv* env, const char* name, const char* signat
   JNINativeMethod method{const_cast<char*>(name), const_cast<char*>(signature), fn};
   api->hookJniNativeMethods(env, "android/media/AudioTrack", &method, 1);
   if (!method.fnPtr) {
-    LOGE("AudioTrack.%s%s not found: that fix stays off", name, signature);
+    AF_LOGE("AudioTrack.%s%s not found: that fix stays off", name, signature);
     return false;
   }
   *original = method.fnPtr;
@@ -358,14 +346,14 @@ void installHooks(zygisk::Api* api, JNIEnv* env) {
   jclass cls = env->FindClass("android/media/AudioTrack");
   if (!cls) {
     env->ExceptionClear();
-    LOGE("android.media.AudioTrack not found");
+    AF_LOGE("android.media.AudioTrack not found");
     return;
   }
   g_nativeField = env->GetFieldID(cls, "mNativeTrackInJavaObj", "J");
   env->DeleteLocalRef(cls);
   if (!g_nativeField) {
     env->ExceptionClear();
-    LOGE("AudioTrack.mNativeTrackInJavaObj not found: nothing hooked");
+    AF_LOGE("AudioTrack.mNativeTrackInJavaObj not found: nothing hooked");
     return;
   }
 
@@ -391,7 +379,7 @@ void installHooks(zygisk::Api* api, JNIEnv* env) {
       // turn the lip-sync fixes off. The hooks that did bind just pass through.
       g_flags.dtsSync = false;
       g_flags.iecSync = false;
-      LOGE("position hooks incomplete: lip-sync fixes off");
+      AF_LOGE("position hooks incomplete: lip-sync fixes off");
     }
   }
   if (g_flags.iecSync || g_flags.dtsSync) {
@@ -402,60 +390,10 @@ void installHooks(zygisk::Api* api, JNIEnv* env) {
     bool n = hookOne(api, env, "native_write_native_bytes", "(Ljava/lang/Object;IIIZ)I",
                      reinterpret_cast<void*>(h_writeNative), reinterpret_cast<void**>(&o_writeNative));
     if (!b || !s || !n)
-      LOGW("write hooks incomplete: some IEC tracks may stay unchanged");
+      AF_LOGW("write hooks incomplete: some IEC tracks may stay unchanged");
   }
-  LOGI("installed: buffers=%d dts_sync=%d iec_sync=%d", g_flags.buffers, g_flags.dtsSync,
+  AF_LOGI("installed: buffers=%d dts_sync=%d iec_sync=%d", g_flags.buffers, g_flags.dtsSync,
        g_flags.iecSync);
 }
 
-std::string jstr(JNIEnv* env, jstring s) {
-  if (!s)
-    return {};
-  const char* c = env->GetStringUTFChars(s, nullptr);
-  std::string out = c ? c : "";
-  if (c)
-    env->ReleaseStringUTFChars(s, c);
-  return out;
-}
-
-class AudioFix : public zygisk::ModuleBase {
-public:
-  void onLoad(zygisk::Api* api, JNIEnv* env) override {
-    api_ = api;
-    env_ = env;
-  }
-
-  void preAppSpecialize(zygisk::AppSpecializeArgs* args) override {
-    std::string name = jstr(env_, args->nice_name);
-    for (const char* pkg : kTargetPackages) {
-      if (name == pkg)
-        target_ = true;
-    }
-    if (!target_) {
-      api_->setOption(zygisk::DLCLOSE_MODULE_LIBRARY);
-      return;
-    }
-    // The module directory is only reachable before the app sandbox is applied.
-    int dir = api_->getModuleDir();
-    if (dir >= 0) {
-      g_flags.buffers = faccessat(dir, "disable_buffers", F_OK, 0) != 0;
-      g_flags.dtsSync = faccessat(dir, "disable_dts_sync", F_OK, 0) != 0;
-      g_flags.iecSync = faccessat(dir, "disable_iec_sync", F_OK, 0) != 0;
-      close(dir);
-    }
-  }
-
-  void postAppSpecialize(const zygisk::AppSpecializeArgs*) override {
-    if (target_)
-      installHooks(api_, env_);
-  }
-
-private:
-  zygisk::Api* api_ = nullptr;
-  JNIEnv* env_ = nullptr;
-  bool target_ = false;
-};
-
-}  // namespace
-
-REGISTER_ZYGISK_MODULE(AudioFix)
+}  // namespace audiofix

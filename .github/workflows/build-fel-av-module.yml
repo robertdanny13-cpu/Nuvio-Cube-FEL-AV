@@ -1,14 +1,14 @@
-name: Build Nuvio Cube audio fixes module
+name: Build Nuvio Cube FEL + audio fixes module
 
-# Builds the Magisk/Zygisk module in cube-audiofix-module/ and publishes it as a GitHub prerelease
-# (tag audiofix-v<version>), never as "latest", so Obtainium and the in-app updater of Nuvio Arc FEL
+# Builds the Magisk/Zygisk module in cube-fel-av-module/ and publishes it as a GitHub prerelease
+# (tag felav-v<version>), never as "latest", so Obtainium and the in-app updater of Nuvio Arc FEL
 # keep pointing at the app releases.
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["cube-audiofix-module/**", ".github/workflows/build-audiofix-module.yml"]
+    paths: ["cube-fel-av-module/**", ".github/workflows/build-fel-av-module.yml"]
 
 permissions:
   contents: write
@@ -34,29 +34,29 @@ jobs:
             printf '%s' "$FEL_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/fel.jks"
             export KEYSTORE="$RUNNER_TEMP/fel.jks" KEY_ALIAS=fel KEY_PASS=felfelfel
           fi
-          cube-audiofix-module/settings-app/build.sh
+          cube-fel-av-module/settings-app/build.sh
 
       - name: Build
         run: |
           echo "NDK: ${ANDROID_NDK_LATEST_HOME}"
-          cube-audiofix-module/build.sh
+          cube-fel-av-module/build.sh
 
       - uses: actions/upload-artifact@v4
         with:
-          name: nuvio-cube-audiofix
-          path: cube-audiofix-module/dist/*.zip
+          name: nuvio-cube-fel-av
+          path: cube-fel-av-module/dist/*.zip
 
       - name: Publish prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VER="$(sed -n 's/^version=//p' cube-audiofix-module/module/module.prop | tr -d '\r')"
-          ZIP="cube-audiofix-module/dist/nuvio-cube-audiofix-${VER}.zip"
-          TAG="audiofix-v${VER}"
+          VER="$(sed -n 's/^version=//p' cube-fel-av-module/module/module.prop | tr -d '\r')"
+          ZIP="cube-fel-av-module/dist/nuvio-cube-fel-av-${VER}.zip"
+          TAG="felav-v${VER}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$ZIP" --clobber
           else
             gh release create "$TAG" "$ZIP" --target "$GITHUB_SHA" --prerelease --latest=false \
-              --title "Nuvio Cube audio fixes ${VER}" \
-              --notes "Magisk/Zygisk-module met de audiofixes van Nuvio Arc FEL voor de originele Nuvio / Nuvio Arc op de Fire TV Cube 3. Zie cube-audiofix-module/README.md."
+              --title "Nuvio Cube FEL + audio fixes ${VER}" \
+              --notes "Magisk/Zygisk-module voor de originele Nuvio / Nuvio Arc op de Fire TV Cube 3: FEL (Cube3-module van daivietpda) + EOS-filter + audiofixes van Nuvio Arc FEL, met instellingen-app. Vervangt cube3_nuvio_fel en nuvio_cube_audiofix. Zie cube-fel-av-module/README.md."
           fi
