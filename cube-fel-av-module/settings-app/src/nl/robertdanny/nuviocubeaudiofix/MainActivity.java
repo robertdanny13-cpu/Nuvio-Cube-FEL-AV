@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
         {"disable_iec_sync", "TrueHD-lipsync +130 ms (IEC-packer)",
             "TrueHD dat de app zelf verpakt (IEC-packer van Arc). Raw TrueHD corrigeert de Fire TV AV-module al."},
         {"disable_notify", "Meldingen in beeld",
-            "Korte melding bij het afspelen: FEL actief, EOS gefilterd, audio-correcties, 64-bit-waarschuwing."},
+            "Korte melding \"Dolby Vision FEL\" in beeld zodra FEL bij het afspelen actief wordt."},
     };
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();

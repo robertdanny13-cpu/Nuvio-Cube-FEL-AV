@@ -476,7 +476,6 @@ void h_queueInputBuffer(JNIEnv* env, jobject thiz, jint index, jint offset, jint
         LOGI("EOS filter: removed %d B of end-of-sequence NALs at pts %lld", size - static_cast<jint>(kept),
              (long long)ptsUs);
       size = static_cast<jint>(kept);
-      notify::send(env, "Seamless-naad: EOS gefilterd, geen zwart beeld");
     }
   }
 
@@ -726,7 +725,6 @@ public:
     if (dirfd >= 0) {
       auto off = [dirfd](const char* file) { return faccessat(dirfd, file, F_OK, 0) == 0; };
       g_felEnabled = !off("disable_fel");
-      audiofix::g_felWanted = g_felEnabled;
       g_eosFilter = !off("disable_eos");
       audiofix::g_flags.buffers = !off("disable_buffers");
       audiofix::g_flags.dtsSync = !off("disable_dts_sync");

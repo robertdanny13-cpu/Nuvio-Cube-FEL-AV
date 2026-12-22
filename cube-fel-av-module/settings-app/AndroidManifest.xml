@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="nl.robertdanny.nuviocubeaudiofix"
-    android:versionCode="2026122204"
-    android:versionName="2026.12.22.4">
+    android:versionCode="2026122205"
+    android:versionName="2026.12.22.5">
 
     <uses-sdk android:minSdkVersion="25" android:targetSdkVersion="28" />
     <uses-feature android:name="android.software.leanback" android:required="false" />

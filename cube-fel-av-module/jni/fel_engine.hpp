@@ -348,17 +348,12 @@ inline ProbeStepResult probeAndOpenFel(const DvfpApi& api, int width, int height
            api.module_version(mv, sizeof mv));
       outHandle = FelHandle(&api, h);
       if (note)
-        *note = "Dolby Vision FEL actief (" + std::to_string(width) + "x" + std::to_string(height) + ")";
+        *note = "Dolby Vision FEL";
       return ProbeStepResult::Opened;
     }
     LOGW("dvfp_open FEL failed, converting to 8.1 instead");
-    if (note)
-      *note = "FEL starten mislukt: Dolby Vision 8.1 (alleen basislaag)";
   } else {
     LOGI("%s: converting to 8.1", info.el_type == DVFP_EL_FEL ? "FEL but dvfel unavailable" : "MEL");
-    if (note)
-      *note = info.el_type == DVFP_EL_FEL ? "FEL niet beschikbaar (/dev/dvfel): Dolby Vision 8.1"
-                                         : "Dolby Vision MEL: omgezet naar 8.1";
   }
 
   dvfp* h = api.open(width, height, DVFP_MODE_CONVERT);
